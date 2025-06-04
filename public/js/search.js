@@ -1,4 +1,3 @@
-
 const elements = {
     cardGrid: document.getElementById('card-grid'),
     searchInput: document.getElementById('search-input'),
@@ -41,6 +40,7 @@ let currentQuotation = null;
 let displayedCards = 5;
 const cardsPerPage = 5;
 let cachedFilteredData = null;
+let lastSelectedSuggestionType = null; // Track the type of the last selected suggestion
 
 // Debounce utility
 function debounce(fn, delay) {
@@ -131,50 +131,57 @@ function exportToExcel(quotation) {
 
     setTimeout(() => {
         try {
+            // Check if XLSX library is loaded
+            if (!XLSX || !XLSX.utils || !XLSX.utils.book_new || !XLSX.utils.json_to_sheet) {
+                throw new Error('XLSX library is not loaded');
+            }
+
+            // Create a new workbook
             const wb = XLSX.utils.book_new();
+
+            // Identification Sheet
             XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{
-                'Quotation ID': quotation.quotationId,
-                'SKU ID': quotation.identification.idSku,
-                Category: quotation.identification.category,
-                'Quotation Date': formatDate(quotation.quotationDate)
+                'Quotation ID': quotation.quotationId || 'N/A',
+                'SKU ID': quotation.identification?.idSku || 'N/A',
+                Category: quotation.identification?.category || 'N/A',
+                'Quotation Date': formatDate(quotation.quotationDate) || 'N/A'
             }]), 'Identification');
 
-            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
-                (quotation.metalItems?.length > 0 ? quotation.metalItems : []).map(item => ({
-                    Purity: item.purity || 'N/A',
-                    Grams: item.grams || '0',
-                    'Rate/Gram': `₹${item.ratePerGram || '0'}`,
-                    'Total Metal': `₹${item.totalMetal || '0'}`,
-                    'Making Charges': `₹${item.makingCharges || '0'}`
-                }))
-            ), 'Metal Items');
+            // Metal Items Sheet
+            const metalItemsData = (quotation.metalItems?.length > 0 ? quotation.metalItems : []).map(item => ({
+                Purity: item.purity || 'N/A',
+                Grams: item.grams || '0',
+                'Rate/Gram': `₹${item.ratePerGram || '0'}`,
+                'Total Metal': `₹${item.totalMetal || '0'}`,
+                'Making Charges': `₹${item.makingCharges || '0'}`
+            }));
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(metalItemsData.length > 0 ? metalItemsData : [{ Message: 'No metal items' }]), 'Metal Items');
 
-            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
-                (quotation.diamondItems?.length > 0 ? quotation.diamondItems : []).length > 0
-                    ? quotation.diamondItems.map(item => ({
-                        Shape: item.shape || 'N/A',
-                        "Selected MM": item.mm || item.displayMM || 'N/A',
-                        'Entered MM': item.userMM || 'N/A',
-                        Pieces: item.pcs || '0',
-                        'Weight/Piece': `${item.weightPerPiece || '0'}ct`,
-                        'Total Weight': `${item.totalWeightCt || '0'}ct`,
-                        'Price/Ct': `₹${item.pricePerCt || '0'}`,
-                        Total: `₹${item.total || '0'}`
-                    }))
-                    : [{ Message: 'No diamond items' }]
-            ), 'Diamond Items');
+            // Diamond Items Sheet
+            const diamondItemsData = (quotation.diamondItems?.length > 0 ? quotation.diamondItems : []).map(item => ({
+                Shape: item.shape || 'N/A',
+                'Selected MM': item.mm || item.displayMM || 'N/A',
+                'Entered MM': item.userMM || 'N/A',
+                Pieces: item.pcs || '0',
+                'Weight/Piece': `${item.weightPerPiece || '0'}ct`,
+                'Total Weight': `${item.totalWeightCt || '0'}ct`,
+                'Price/Ct': `₹${item.pricePerCt || '0'}`,
+                Total: `₹${item.total || '0'}`
+            }));
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(diamondItemsData.length > 0 ? diamondItemsData : [{ Message: 'No diamond items' }]), 'Diamond Items');
 
-            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
-                (quotation.summary?.metalSummary?.length > 0 ? quotation.summary.metalSummary : []).map(item => ({
-                    Description: item.purity || 'N/A',
-                    'Metal Amount': `₹${item.totalMetal || '0'}`,
-                    'Making Charges': `₹${item.makingCharges || '0'}`,
-                    'Diamond Amount': `₹${item.totalDiamondAmount || '0'}`,
-                    Total: `₹${item.total || '0'}`
-                }))
-            ), 'Summary');
+            // Summary Sheet
+            const summaryData = (quotation.summary?.metalSummary?.length > 0 ? quotation.summary.metalSummary : []).map(item => ({
+                Description: item.purity || 'N/A',
+                'Metal Amount': `₹${item.totalMetal || '0'}`,
+                'Making Charges': `₹${item.makingCharges || '0'}`,
+                'Diamond Amount': `₹${item.totalDiamondAmount || '0'}`,
+                Total: `₹${item.total || '0'}`
+            }));
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryData.length > 0 ? summaryData : [{ Message: 'No summary data' }]), 'Summary');
 
-            XLSX.writeFile(wb, `Quotation_${quotation.quotationId}.xlsx`);
+            // Write the Excel file
+            XLSX.writeFile(wb, `Quotation_${quotation.quotationId || 'unknown'}.xlsx`);
             showToast('Excel file downloaded successfully');
         } catch (error) {
             console.error('Error exporting Excel:', error);
@@ -463,12 +470,34 @@ function filterQuotationsData() {
     if (cachedFilteredData?.key === cacheKey) return cachedFilteredData.data;
 
     const filtered = quotations.filter(q => {
-        const matchesSearch = !searchTerm || [
-            q.identification.idSku,
-            q.identification.category,
-            q.quotationId,
-            (q.metalItems?.length > 0 ? q.metalItems.map(item => item.purity).join(', ') : '')
-        ].some(field => field.toLowerCase().includes(searchTerm));
+        let matchesSearch = !searchTerm;
+        if (searchTerm) {
+            if (lastSelectedSuggestionType) {
+                // Handle suggestion-based filtering
+                switch (lastSelectedSuggestionType) {
+                    case 'SKU':
+                        matchesSearch = q.identification.idSku.toLowerCase() === searchTerm;
+                        break;
+                    case 'Category':
+                        matchesSearch = q.identification.category.toLowerCase() === searchTerm;
+                        break;
+                    case 'Metal':
+                        matchesSearch = q.metalItems?.some(item => item.purity.toLowerCase().includes(searchTerm));
+                        break;
+                    case 'Quotation ID':
+                        matchesSearch = q.quotationId.toLowerCase() === searchTerm;
+                        break;
+                }
+            } else {
+                // Default search behavior
+                matchesSearch = [
+                    q.identification.idSku,
+                    q.identification.category,
+                    q.quotationId,
+                    (q.metalItems?.length > 0 ? q.metalItems.map(item => item.purity).join(', ') : '')
+                ].some(field => field.toLowerCase().includes(searchTerm));
+            }
+        }
 
         const matchesCategory = !category || q.identification.category === category;
         const matchesSku = !sku || q.identification.idSku === sku;
@@ -503,16 +532,24 @@ function showSuggestions() {
     }
 
     const matches = quotations.reduce((acc, q) => {
-        if (q.identification.idSku.toLowerCase().includes(term)) acc.push(`SKU: ${q.identification.idSku}`);
-        if (q.identification.category.toLowerCase().includes(term)) acc.push(`Category: ${q.identification.category}`);
-        if (q.metalItems?.some(item => item.purity.toLowerCase().includes(term))) acc.push(`Metal: ${q.metalItems.map(item => item.purity).join(', ')}`);
-        if (q.quotationId.toLowerCase().includes(term)) acc.push(`Quotation ID: ${q.quotationId}`);
+        if (q.identification.idSku.toLowerCase().includes(term)) {
+            acc.push({ type: 'SKU', value: q.identification.idSku, display: `SKU: ${q.identification.idSku}` });
+        }
+        if (q.identification.category.toLowerCase().includes(term)) {
+            acc.push({ type: 'Category', value: q.identification.category, display: `Category: ${q.identification.category}` });
+        }
+        if (q.metalItems?.some(item => item.purity.toLowerCase().includes(term))) {
+            acc.push({ type: 'Metal', value: q.metalItems.map(item => item.purity).join(', '), display: `Metal: ${q.metalItems.map(item => item.purity).join(', ')}` });
+        }
+        if (q.quotationId.toLowerCase().includes(term)) {
+            acc.push({ type: 'Quotation ID', value: q.quotationId, display: `Quotation ID: ${q.quotationId}` });
+        }
         return acc;
     }, []);
 
-    const uniqueMatches = [...new Set(matches)];
+    const uniqueMatches = [...new Set(matches.map(m => JSON.stringify(m)))].map(m => JSON.parse(m));
     elements.suggestions.innerHTML = uniqueMatches.length > 0
-        ? uniqueMatches.slice(0, 5).map(match => `<div class="suggestion-item" data-value="${match.split(': ')[1]}">${match}</div>`).join('')
+        ? uniqueMatches.slice(0, 5).map(match => `<div class="suggestion-item" data-value="${match.value}" data-type="${match.type}">${match.display}</div>`).join('')
         : '<div class="no-results">No matches found 🤷‍♂️</div>';
 
     elements.suggestions.style.display = 'block';
@@ -527,6 +564,7 @@ function resetFilters() {
     elements.suggestions.style.display = 'none';
     displayedCards = cardsPerPage;
     cachedFilteredData = null;
+    lastSelectedSuggestionType = null; // Clear suggestion type on reset
     renderCards(quotations.slice(0, displayedCards));
     updatePaginationControls();
     showToast('Filters reset successfully!');
@@ -566,16 +604,20 @@ async function fetchQuotations() {
 }
 
 function setupEventListeners() {
-    elements.cardGrid.addEventListener('click', (e) => {
+    elements.suggestions.addEventListener('click', (e) => {
         const suggestion = e.target.closest('.suggestion-item');
         if (suggestion) {
             elements.searchInput.value = suggestion.dataset.value;
+            lastSelectedSuggestionType = suggestion.dataset.type; // Store the suggestion type
             elements.suggestions.style.display = 'none';
             debouncedFilterQuotations();
         }
     });
 
-    elements.searchInput.addEventListener('input', debouncedShowSuggestions);
+    elements.searchInput.addEventListener('input', () => {
+        lastSelectedSuggestionType = null; // Clear suggestion type on manual input
+        debouncedShowSuggestions();
+    });
     elements.searchInput.addEventListener('focus', debouncedShowSuggestions);
     document.addEventListener('click', e => {
         if (e.target !== elements.searchInput && !elements.suggestions.contains(e.target)) {
@@ -588,7 +630,10 @@ function setupEventListeners() {
     elements.skuFilter.addEventListener('input', debouncedFilterQuotations);
     elements.dateFrom.addEventListener('change', debouncedFilterQuotations);
     elements.dateTo.addEventListener('change', debouncedFilterQuotations);
-    elements.resetFiltersBtn.addEventListener('click', resetFilters);
+    elements.resetFiltersBtn.addEventListener('click', () => {
+        lastSelectedSuggestionType = null; // Clear suggestion type on reset
+        resetFilters();
+    });
     elements.modalCloseBtn.addEventListener('click', closeModal);
     elements.modalCloseX.addEventListener('click', closeModal);
     elements.modalDeleteBtn.addEventListener('click', () => {
