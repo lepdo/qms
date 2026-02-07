@@ -549,14 +549,22 @@ table {
     width: 100%;
     border-collapse: collapse;
     margin: 0;
+    border-left: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
 }
 
 th, td {
     padding: 16px 20px;
     text-align: left;
     border-bottom: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
     font-size: var(--font-size-base);
     font-family: var(--font-secondary);
+}
+
+th:last-child,
+td:last-child {
+    border-right: none;
 }
 
 th {
@@ -582,7 +590,102 @@ tbody tr:hover {
 .summary-table td:nth-child(4),
 .summary-table td:nth-child(5),
 .summary-table td:nth-child(6),
-.summary-table td:nth-child(7) {
+.summary-table td:nth-child(7),
+.summary-table td:nth-child(8),
+.summary-table td:nth-child(9) {
+    text-align: right;
+}
+
+/* Diamond table with new columns */
+#diamondTable {
+    min-width: 1200px;
+}
+
+#diamondTable th:nth-child(1),
+#diamondTable td:nth-child(1) { width: 80px; }
+#diamondTable th:nth-child(2),
+#diamondTable td:nth-child(2) { width: 80px; }
+#diamondTable th:nth-child(3),
+#diamondTable td:nth-child(3) { width: 60px; }
+#diamondTable th:nth-child(4),
+#diamondTable td:nth-child(4) { width: 100px; }
+#diamondTable th:nth-child(5),
+#diamondTable td:nth-child(5) { width: 110px; }
+#diamondTable th:nth-child(6),
+#diamondTable td:nth-child(6) { width: 90px; }
+#diamondTable th:nth-child(7),
+#diamondTable td:nth-child(7) { width: 90px; }
+#diamondTable th:nth-child(8),
+#diamondTable td:nth-child(8) { width: 110px; }
+#diamondTable th:nth-child(9),
+#diamondTable td:nth-child(9) { width: 120px; }
+#diamondTable th:nth-child(10),
+#diamondTable td:nth-child(10) { width: 120px; }
+#diamondTable th:nth-child(11),
+#diamondTable td:nth-child(11) { width: 120px; }
+#diamondTable th:nth-child(12),
+#diamondTable td:nth-child(12) { width: 80px; }
+
+/* Right align monetary columns in diamond table */
+#diamondTable td:nth-child(6),
+#diamondTable td:nth-child(7),
+#diamondTable td:nth-child(8),
+#diamondTable td:nth-child(9),
+#diamondTable td:nth-child(10),
+#diamondTable td:nth-child(11) {
+    text-align: right;
+}
+
+/* Summary Totals Display */
+.summary-totals-display {
+    display: flex;
+    justify-content: flex-end;
+    gap: 40px;
+    padding: 20px 0;
+    border-top: 2px solid var(--primary-color);
+    margin-top: 20px;
+}
+
+.summary-total-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.summary-total-label {
+    font-family: var(--font-primary);
+    font-weight: 600;
+    font-size: var(--font-size-sm);
+    color: var(--text-color);
+    margin-bottom: 5px;
+}
+
+.summary-total-value {
+    font-family: var(--font-primary);
+    font-weight: 700;
+    font-size: var(--font-size-lg);
+    color: var(--secondary-color);
+}
+.metalSummaryTable {
+    min-width: 700px;
+}
+
+.metalSummaryTable th:nth-child(1),
+.metalSummaryTable td:nth-child(1) { width: 150px; }
+.metalSummaryTable th:nth-child(2),
+.metalSummaryTable td:nth-child(2) { width: 100px; }
+.metalSummaryTable th:nth-child(3),
+.metalSummaryTable td:nth-child(3) { width: 120px; }
+.metalSummaryTable th:nth-child(4),
+.metalSummaryTable td:nth-child(4) { width: 180px; }
+.metalSummaryTable th:nth-child(5),
+.metalSummaryTable td:nth-child(5) { width: 180px; }
+
+/* Right align monetary columns in summary table */
+.metalSummaryTable td:nth-child(2),
+.metalSummaryTable td:nth-child(3),
+.metalSummaryTable td:nth-child(4),
+.metalSummaryTable td:nth-child(5) {
     text-align: right;
 }
 
@@ -1063,12 +1166,309 @@ tbody tr:hover {
   }
   
   @keyframes slideIn {
-    from {
-      opacity: 0;
-      transform: translateX(100%);
+      from {
+        opacity: 0;
+        transform: translateX(100%);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
     }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
+  
+  /* Skeleton Styles */
+  .skeleton {
+      background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 4px;
   }
+  
+  .skeleton-title {
+      height: 2rem;
+      width: 200px;
+      margin-bottom: 30px;
+  }
+  
+  .skeleton-input {
+      height: 50px;
+      width: 100%;
+      margin-bottom: 30px;
+  }
+  
+  .skeleton-input.wide {
+      width: 100%;
+  }
+  
+  .skeleton-button {
+      height: 50px;
+      width: 120px;
+  }
+  
+  .skeleton-header {
+      height: 40px;
+      width: 100%;
+      margin-bottom: 10px;
+  }
+  
+  .skeleton-row {
+      height: 50px;
+      width: 100%;
+      margin-bottom: 10px;
+  }
+  
+  .skeleton-table {
+      margin-top: 30px;
+  }
+  
+  .skeleton-section {
+      background: var(--surface-color);
+      padding: 35px 40px;
+      margin-bottom: 40px;
+      border-radius: var(--border-radius-lg);
+      box-shadow: var(--glow-effect);
+      border: 1px solid var(--border-color);
+  }
+  
+  @keyframes shimmer {
+      0% { background-position: -468px 0; }
+      100% { background-position: 468px 0; }
+  }
+/* Dark mode support for style.css */
+html.dark-mode body {
+    background-color: #1A202C;
+    color: #e2e8f0;
+}
+
+html.dark-mode .container {
+    background: linear-gradient(rgba(45, 55, 72, 0.95), rgba(45, 55, 72, 0.95));
+    background-color: #2D3748;
+}
+
+html.dark-mode .header {
+    background-color: #2D3748;
+    color: #e2e8f0;
+    border-bottom-color: #FFD700;
+    box-shadow: 0 0 12px rgba(255, 215, 0, 0.2);
+}
+
+html.dark-mode .form-title {
+    color: #e2e8f0;
+}
+
+html.dark-mode .section {
+    background-color: rgba(45, 55, 72, 0.6);
+    border-color: #4A5568;
+}
+
+html.dark-mode .section-title {
+    color: #e2e8f0;
+    border-bottom-color: #FFD700;
+}
+
+html.dark-mode .form-group label {
+    color: #e2e8f0;
+}
+
+html.dark-mode input[type="text"],
+html.dark-mode input[type="number"],
+html.dark-mode input[type="date"],
+html.dark-mode input[type="email"],
+html.dark-mode input[type="password"],
+html.dark-mode input[type="tel"],
+html.dark-mode select,
+html.dark-mode textarea {
+    background-color: #1A202C;
+    color: #e2e8f0;
+    border-color: #4A5568;
+}
+
+html.dark-mode input[type="text"]::placeholder,
+html.dark-mode input[type="number"]::placeholder,
+html.dark-mode input[type="email"]::placeholder,
+html.dark-mode input[type="password"]::placeholder,
+html.dark-mode input[type="tel"]::placeholder,
+html.dark-mode textarea::placeholder {
+    color: #A0AEC0;
+}
+
+html.dark-mode input[type="text"]:focus,
+html.dark-mode input[type="number"]:focus,
+html.dark-mode input[type="date"]:focus,
+html.dark-mode input[type="email"]:focus,
+html.dark-mode input[type="password"]:focus,
+html.dark-mode input[type="tel"]:focus,
+html.dark-mode select:focus,
+html.dark-mode textarea:focus {
+    border-color: #FFD700;
+    box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.3);
+}
+
+html.dark-mode .btn {
+    background-color: #FFD700;
+    color: #000000;
+    border: none;
+}
+
+html.dark-mode .btn:hover {
+    background-color: #FFC700;
+}
+
+html.dark-mode .primary-btn {
+    background-color: #FFD700;
+    color: #000000;
+}
+
+html.dark-mode .primary-btn:hover {
+    background-color: #FFC700;
+}
+
+html.dark-mode .secondary-btn {
+    background-color: #0A1E3C;
+    color: #e2e8f0;
+}
+
+html.dark-mode .secondary-btn:hover {
+    background-color: #1A3A52;
+}
+
+html.dark-mode table {
+    background-color: #2D3748;
+    color: #e2e8f0;
+}
+
+html.dark-mode table thead {
+    background-color: rgba(45, 55, 72, 0.8);
+}
+
+html.dark-mode table thead th {
+    color: #e2e8f0;
+    border-bottom-color: #4A5568;
+}
+
+html.dark-mode table tbody tr {
+    border-bottom-color: #4A5568;
+}
+
+html.dark-mode table tbody tr:hover {
+    background-color: rgba(255, 215, 0, 0.1);
+}
+
+html.dark-mode table td {
+    color: #e2e8f0;
+}
+
+html.dark-mode .modal {
+    background-color: #2D3748;
+    color: #e2e8f0;
+}
+
+html.dark-mode .modal-overlay {
+    background-color: rgba(0, 0, 0, 0.7);
+}
+
+html.dark-mode .modal-header {
+    background-color: rgba(45, 55, 72, 0.8);
+    border-bottom-color: #4A5568;
+}
+
+html.dark-mode .modal-close {
+    color: #e2e8f0;
+}
+
+html.dark-mode .modal-close:hover {
+    color: #FFD700;
+}
+
+html.dark-mode .success-message {
+    background-color: #48BB78;
+    color: white;
+    border-color: #38A169;
+}
+
+html.dark-mode .error-message {
+    background-color: #F56565;
+    color: white;
+    border-color: #E53E3E;
+}
+
+html.dark-mode .warning-message {
+    background-color: #ED8936;
+    color: white;
+    border-color: #DD6B20;
+}
+
+html.dark-mode .info-message {
+    background-color: #4299E1;
+    color: white;
+    border-color: #3182CE;
+}
+
+html.dark-mode .dropdown {
+    background-color: #2D3748;
+    border-color: #4A5568;
+}
+
+html.dark-mode .dropdown-item {
+    color: #e2e8f0;
+}
+
+html.dark-mode .dropdown-item:hover {
+    background-color: rgba(255, 215, 0, 0.1);
+    color: #FFD700;
+}
+
+html.dark-mode .form-row {
+    border-color: #4A5568;
+}
+
+html.dark-mode select option {
+    background-color: #1A202C;
+    color: #e2e8f0;
+    padding: 4px 8px;
+}
+
+html.dark-mode select option:checked {
+    background-color: #374A5C;
+    color: #FFD700;
+}
+
+/* Select2 Dropdown Styling for Dark Mode */
+html.dark-mode .select2-container--default .select2-results__option {
+    color: #e2e8f0;
+}
+
+html.dark-mode .select2-container--default .select2-results__option--highlighted[aria-selected] {
+    background-color: #374A5C;
+    color: #FFD700;
+}
+
+html.dark-mode .select2-dropdown {
+    background-color: #1A202C;
+    border-color: #4A5568;
+}
+
+html.dark-mode .select2-container--default .select2-search--dropdown .select2-search__field {
+    background-color: #1A202C;
+    color: #e2e8f0;
+    border-color: #4A5568;
+}
+
+html.dark-mode .calculation-section {
+    background-color: rgba(45, 55, 72, 0.6);
+    border-color: #4A5568;
+}
+
+html.dark-mode .result-item {
+    background-color: rgba(45, 55, 72, 0.4);
+    border-color: #4A5568;
+    color: #e2e8f0;
+}
+
+html.dark-mode .result-label {
+    color: #A0AEC0;
+}
+
+html.dark-mode .result-value {
+    color: #FFD700;
+}

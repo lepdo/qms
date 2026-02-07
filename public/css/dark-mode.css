@@ -1,0 +1,446 @@
+/* Dark Mode Theme CSS */
+
+/* Dark mode color variables */
+html.dark-mode {
+    --primary-color: #FFD700;
+    --primary-hover-color: #FFC700;
+    --secondary-color: #ffffff;
+    --secondary-hover-color: #264156;
+    --accent-color: #2D3748;
+    --accent-hover-color: #374A5C;
+    --background-color: #1A202C;
+    --surface-color: #2D3748;
+    --text-color: #e2e8f0;
+    --text-light-color: #A0AEC0;
+    --text-on-primary: #000000;
+    --text-on-secondary: #e2e8f0;
+    --text-on-accent: #e2e8f0;
+    --border-color: #4A5568;
+    --input-border-color: #4A5568;
+    --input-focus-border-color: #FFD700;
+    --input-focus-shadow-color: rgba(255, 215, 0, 0.3);
+    --danger-color: #F56565;
+    --danger-hover-color: #E53E3E;
+    --warning-color: #ED8936;
+    --warning-hover-color: #DD6B20;
+    --success-color: #48BB78;
+    --success-hover-color: #38A169;
+    --info-color: #4299E1;
+    --info-hover-color: #3182CE;
+    --shadow-light: 0 2px 6px rgba(0, 0, 0, 0.3);
+    --shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.4);
+    --shadow-strong: 0 6px 20px rgba(0, 0, 0, 0.5);
+    --glow-effect: 0 0 12px rgba(255, 215, 0, 0.2);
+}
+
+html.dark-mode body {
+    background-color: var(--background-color);
+    color: var(--text-color);
+}
+
+html.dark-mode .container {
+    background: var(--surface-color);
+    background-image: linear-gradient(rgba(45, 55, 72, 0.95), rgba(45, 55, 72, 0.95));
+}
+
+html.dark-mode .header {
+    background: var(--surface-color);
+    color: var(--text-color);
+    border-bottom-color: var(--primary-color);
+}
+
+html.dark-mode .section {
+    background: rgba(45, 55, 72, 0.6);
+    border-color: var(--border-color);
+}
+
+html.dark-mode .section-title {
+    color: var(--text-color);
+}
+
+html.dark-mode .form-group label {
+    color: var(--text-color);
+}
+
+html.dark-mode input[type="text"],
+html.dark-mode input[type="number"],
+html.dark-mode input[type="date"],
+html.dark-mode input[type="email"],
+html.dark-mode input[type="password"],
+html.dark-mode input[type="tel"],
+html.dark-mode select,
+html.dark-mode textarea {
+    background-color: #1A202C;
+    color: var(--text-color);
+    border-color: var(--input-border-color);
+}
+
+html.dark-mode input[type="text"]:focus,
+html.dark-mode input[type="number"]:focus,
+html.dark-mode input[type="date"]:focus,
+html.dark-mode input[type="email"]:focus,
+html.dark-mode input[type="password"]:focus,
+html.dark-mode input[type="tel"]:focus,
+html.dark-mode select:focus,
+html.dark-mode textarea:focus {
+    border-color: var(--input-focus-border-color);
+    box-shadow: 0 0 0 3px var(--input-focus-shadow-color);
+}
+
+html.dark-mode .btn {
+    background-color: var(--primary-color);
+    color: var(--text-on-primary);
+    border: none;
+}
+
+html.dark-mode .btn:hover {
+    background-color: var(--primary-hover-color);
+}
+
+html.dark-mode .btn.secondary-btn {
+    background-color: rgb(143, 38, 38);
+    color: var(--text-on-secondary);
+}
+
+html.dark-mode .btn.secondary-btn:hover {
+    background-color: var(--secondary-hover-color);
+}
+
+html.dark-mode .primary-btn {
+    background-color: var(--primary-color);
+    color: var(--text-on-primary);
+}
+
+html.dark-mode .secondary-btn {
+    background-color: var(--secondary-color);
+    color: var(--text-on-secondary);
+}
+
+html.dark-mode .navbar {
+    background: var(--surface-color);
+    background-image: linear-gradient(rgba(45, 55, 72, 0.95), rgba(45, 55, 72, 0.95));
+    border-bottom-color: var(--border-color);
+}
+
+html.dark-mode .nav-links {
+    color: var(--text-color);
+}
+
+html.dark-mode .nav-links:hover {
+    color: var(--primary-color);
+}
+
+html.dark-mode .nav-links.active {
+    color: var(--primary-color);
+}
+
+html.dark-mode table {
+    background-color: var(--surface-color);
+    color: var(--text-color);
+}
+
+html.dark-mode table thead {
+    background-color: rgba(45, 55, 72, 0.8);
+    border-bottom-color: var(--border-color);
+}
+
+html.dark-mode table tbody tr {
+    border-bottom-color: var(--border-color);
+}
+
+html.dark-mode table tbody tr:hover {
+    background-color: rgba(45, 55, 72, 0.7);
+}
+
+html.dark-mode table td {
+    color: var(--text-color);
+}
+
+html.dark-mode .search-container {
+    background: var(--surface-color);
+}
+
+html.dark-mode .search-bar input {
+    background-color: #1A202C;
+    color: var(--text-color);
+    border-color: var(--border-color);
+}
+
+html.dark-mode .search-bar input::placeholder {
+    color: var(--text-light-color);
+}
+
+html.dark-mode .filters select {
+    background-color: #1A202C;
+    color: var(--text-color);
+    border-color: var(--border-color);
+}
+
+html.dark-mode .filter-group label {
+    color: var(--text-color);
+}
+
+html.dark-mode .modal {
+    background-color: var(--surface-color);
+    color: var(--text-color);
+}
+
+html.dark-mode .modal-overlay {
+    background-color: rgba(0, 0, 0, 0.7);
+}
+
+html.dark-mode .modal-header {
+    background-color: rgba(45, 55, 72, 0.8);
+    border-bottom-color: var(--border-color);
+}
+
+html.dark-mode .modal-close {
+    color: var(--text-color);
+}
+
+html.dark-mode .modal-close:hover {
+    color: var(--primary-color);
+}
+
+html.dark-mode .success {
+    background-color: var(--success-color);
+    color: white;
+}
+
+html.dark-mode .danger {
+    background-color: var(--danger-color);
+    color: white;
+}
+
+html.dark-mode .warning {
+    background-color: var(--warning-color);
+    color: white;
+}
+
+html.dark-mode .info {
+    background-color: var(--info-color);
+    color: white;
+}
+
+html.dark-mode select option {
+    background-color: #1A202C;
+    color: var(--text-color);
+    padding: 4px 8px;
+}
+
+html.dark-mode select option:checked {
+    background-color: #374A5C;
+    color: #FFD700;
+}
+
+/* Select2 Dropdown Styling for Dark Mode */
+html.dark-mode .select2-container--default .select2-results__option {
+    color: var(--text-color);
+}
+
+html.dark-mode .select2-container--default .select2-results__option--highlighted[aria-selected] {
+    background-color: #374A5C;
+    color: #FFD700;
+}
+
+html.dark-mode .select2-dropdown {
+    background-color: #1A202C;
+    border-color: #4A5568;
+}
+
+html.dark-mode .select2-container--default .select2-search--dropdown .select2-search__field {
+    background-color: #1A202C;
+    color: var(--text-color);
+    border-color: #4A5568;
+}
+
+html.dark-mode .notification {
+    background-color: var(--success-color);
+    color: white;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+
+html.dark-mode .dropdown-menu {
+    background-color: var(--surface-color);
+    border-color: var(--border-color);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+html.dark-mode .dropdown-menu a {
+    color: var(--text-color);
+}
+
+html.dark-mode .dropdown-menu a:hover {
+    background-color: rgba(45, 55, 72, 0.7);
+    color: var(--primary-color);
+}
+
+html.dark-mode .card {
+    background-color: var(--surface-color);
+    border-color: var(--border-color);
+    color: var(--text-color);
+}
+
+html.dark-mode .card-header {
+    background-color: rgba(45, 55, 72, 0.8);
+    border-bottom-color: var(--border-color);
+    color: var(--text-color);
+}
+
+html.dark-mode .input-group {
+    border-color: var(--border-color);
+}
+
+html.dark-mode .form-check-input:checked {
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+html.dark-mode .theme-toggle {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-color);
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: all 0.3s ease;
+}
+
+html.dark-mode .theme-toggle:hover {
+    background-color: rgba(255, 215, 0, 0.1);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+/* Password page dark mode */
+html.dark-mode .password-container {
+    background: rgba(45, 55, 72, 0.95);
+    color: var(--text-color);
+}
+
+html.dark-mode .password-form input {
+    background-color: #1A202C;
+    color: var(--text-color);
+    border-color: var(--border-color);
+}
+
+html.dark-mode .password-form input:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--input-focus-shadow-color);
+}
+
+html.dark-mode .password-form button {
+    background-color: var(--primary-color);
+    color: var(--text-on-primary);
+}
+
+html.dark-mode .password-form button:hover {
+    background-color: var(--primary-hover-color);
+}
+
+html.dark-mode .error-message {
+    color: var(--danger-color);
+}
+
+html.dark-mode .success-message {
+    color: var(--success-color);
+}
+
+/* Scrollbar styling for dark mode */
+html.dark-mode ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+html.dark-mode ::-webkit-scrollbar-track {
+    background: var(--background-color);
+}
+
+html.dark-mode ::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+    border-radius: 5px;
+}
+
+html.dark-mode ::-webkit-scrollbar-thumb:hover {
+    background: var(--primary-color);
+}
+
+/* Additional dark mode styles for common elements */
+html.dark-mode hr {
+    border-color: var(--border-color);
+}
+
+html.dark-mode code {
+    background-color: #1A202C;
+    color: var(--text-color);
+}
+
+html.dark-mode pre {
+    background-color: #1A202C;
+    color: var(--text-color);
+    border-color: var(--border-color);
+}
+
+html.dark-mode a {
+    color: var(--primary-color);
+}
+
+html.dark-mode a:hover {
+    color: var(--primary-hover-color);
+}
+
+html.dark-mode .logout-btn {
+    background: transparent;
+    color: var(--text-color);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+html.dark-mode .logout-btn:hover {
+    color: var(--danger-color);
+}
+
+/* Theme toggle button on pages without navbar (password, change-password) */
+body > .theme-toggle {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 1000;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(0, 0, 0, 0.2);
+    color: #333;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 20px;
+    transition: all 0.3s ease;
+    height: 45px;
+    width: 45px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+body > .theme-toggle:hover {
+    background: rgba(255, 255, 255, 1);
+    transform: scale(1.05);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+html.dark-mode body > .theme-toggle {
+    background: rgba(45, 55, 72, 0.9);
+    border-color: rgba(255, 215, 0, 0.3);
+    color: #FFD700;
+}
+
+html.dark-mode body > .theme-toggle:hover {
+    background: rgba(45, 55, 72, 1);
+    border-color: #FFD700;
+    box-shadow: 0 4px 12px rgba(255, 215, 0, 0.3);
+}

@@ -10,8 +10,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/diamondQuotation.css">
     <link rel="stylesheet" href="/css/navbar.css">
+    <link rel="stylesheet" href="/css/dark-mode.css">
 </head>
 <body>
+    <script src="/js/dark-mode.js"></script>
     <script src="/js/auth-check.js"></script>
     <div id="navbar"></div>
     <div class="container">
@@ -44,6 +46,8 @@
                             <th>Shape</th>
                             <th>MM</th>
                             <th>MM & Shape</th>
+                            <th>NATURAL Price/CT</th>
+                            <th>MOISS Price/CT</th>
                             <th>Price/CT</th>
                             <th>Actions</th>
                         </tr>
@@ -88,6 +92,14 @@
                         <label for="price">Price/CT:</label>
                         <input type="number" id="price" min="0" required>
                     </div>
+                    <div class="form-group">
+                        <label for="natural">NATURAL:</label>
+                        <input type="number" id="natural" min="0" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="moiss">MOISS:</label>
+                        <input type="number" id="moiss" min="0" value="350">
+                    </div>
                     <button type="submit" class="btn primary-btn">Save</button>
                 </form>
             </div>
@@ -127,6 +139,8 @@
             })
             .then(data => {
                 document.getElementById('navbar').innerHTML = data;
+                // Dispatch event to signal navbar is loaded
+                document.dispatchEvent(new CustomEvent('navbarLoaded'));
                 // Run active link logic after navbar is loaded
                 const navLinks = document.querySelectorAll('.nav-links');
                 const currentPath = window.location.pathname;

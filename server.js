@@ -4,7 +4,6 @@ const { Storage } = require('@google-cloud/storage');
 const multer = require('multer');
 const cors = require('cors');
 const path = require('path');
-const { Octokit } = require('@octokit/rest');
 const sharp = require('sharp');
 require('dotenv').config();
 
@@ -26,7 +25,7 @@ const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
 // Initialize Firebase Admin
 admin.initializeApp({
     credential: admin.credential.cert(serviceAccount),
-    storageBucket: 'lepdo-793ba.appspot.com'
+    storageBucket: 'lepdo-793ba.firebasestorage.app'
 });
 
 const db = admin.firestore();
@@ -36,12 +35,7 @@ const storage = new Storage({
     credentials: serviceAccount,
     projectId: serviceAccount.project_id
 });
-const bucket = storage.bucket('lepdo-793ba.appspot.com');
-
-// Initialize Octokit for GitHub API
-const octokit = new Octokit({
-    auth: process.env.GITHUB_TOKEN
-});
+const bucket = storage.bucket('lepdo-793ba.firebasestorage.app');
 
 // Configure Multer for file uploads
 const upload = multer({
@@ -97,19 +91,9 @@ async function getNextId(counterName) {
     });
 }
 
-// Updated endpoint to handle image uploads to GitHub with compression
+// Updated endpoint to handle image uploads to Firebase Storage with compression
 app.post('/api/upload-image', upload.array('images'), async (req, res) => {
     try {
-        // Validate environment variables
-        if (!process.env.GITHUB_TOKEN || !process.env.GITHUB_OWNER || !process.env.GITHUB_REPO) {
-            console.error('Missing GitHub environment variables:', {
-                token: process.env.GITHUB_TOKEN ? 'Set' : 'Not Set',
-                owner: process.env.GITHUB_OWNER,
-                repo: process.env.GITHUB_REPO
-            });
-            return res.status(500).json({ error: { message: 'Server configuration error: Missing GitHub credentials' } });
-        }
-
         if (!req.files || req.files.length === 0) {
             return res.status(400).json({ error: { message: 'No images provided' } });
         }
@@ -130,71 +114,63 @@ app.post('/api/upload-image', upload.array('images'), async (req, res) => {
                 throw new Error(`Failed to compress image: ${sharpErr.message}`);
             }
 
-            // Convert compressed buffer to base64
-            const content = compressedBuffer.toString('base64');
-
-            // Upload file to GitHub
+            // Upload file to Firebase Storage
             try {
-                const response = await octokit.repos.createOrUpdateFileContents({
-                    owner: process.env.GITHUB_OWNER,
-                    repo: process.env.GITHUB_REPO,
-                    path: filePath,
-                    message: `Upload image ${fileName}`,
-                    content: content,
-                    branch: 'main'
+                const fileRef = bucket.file(filePath);
+                await fileRef.save(compressedBuffer, {
+                    metadata: {
+                        contentType: 'image/jpeg',
+                    },
                 });
+                await fileRef.makePublic(); // Make the file publicly accessible
 
-                // Return raw GitHub URL
-                const rawUrl = `https://raw.githubusercontent.com/${process.env.GITHUB_OWNER}/${process.env.GITHUB_REPO}/main/${filePath}`;
-                return rawUrl;
-            } catch (githubErr) {
-                console.error(`Error uploading ${fileName} to GitHub:`, githubErr);
-                if (githubErr.status === 403 && githubErr.message.includes('rate limit')) {
-                    return res.status(429).json({ error: { message: 'GitHub API rate limit exceeded. Try again later.' } });
-                }
-                throw githubErr;
+                // Return Firebase Storage URL (using the new Firebase Storage domain)
+                const firebaseUrl = `https://storage.googleapis.com/${bucket.name}/${filePath}`;
+                return firebaseUrl;
+            } catch (storageErr) {
+                console.error(`Error uploading ${fileName} to Firebase Storage:`, storageErr);
+                throw storageErr;
             }
         });
 
         const imageUrls = await Promise.all(uploadPromises);
         res.status(200).json({ imageUrls });
     } catch (err) {
-        console.error('Error uploading images to GitHub:', err);
+        console.error('Error uploading images to Firebase Storage:', err);
         res.status(500).json({ error: { message: 'Failed to upload images', details: err.message } });
     }
 });
 
-// Endpoint to delete images from GitHub
+// Endpoint to delete images from Firebase Storage
 app.delete('/api/delete-image', async (req, res) => {
     try {
         const { url } = req.body;
-        if (!url || !url.startsWith(`https://raw.githubusercontent.com/${process.env.GITHUB_OWNER}/${process.env.GITHUB_REPO}/`)) {
+        // Accept both old appspot.com format and new storage.googleapis.com format
+        const isOldFormat = url && url.startsWith('https://firebasestorage.googleapis.com/v0/b/lepdo-793ba.appspot.com/o/');
+        const isNewFormat = url && url.startsWith('https://storage.googleapis.com/lepdo-793ba.firebasestorage.app/');
+        if (!url || (!isOldFormat && !isNewFormat)) {
             return res.status(400).json({ error: { message: 'Invalid or missing image URL' } });
         }
 
         // Extract file path from URL
-        const filePath = url.split(`https://raw.githubusercontent.com/${process.env.GITHUB_OWNER}/${process.env.GITHUB_REPO}/main/`)[1];
+        let filePath;
+        if (isOldFormat) {
+            const urlObj = new URL(url);
+            filePath = decodeURIComponent(urlObj.pathname.split('/o/')[1]);
+        } else {
+            // New format: https://storage.googleapis.com/BUCKET_NAME/PATH
+            const urlObj = new URL(url);
+            const pathParts = urlObj.pathname.split('/');
+            // Skip first 3 parts: '', 'storage.googleapis.com', 'BUCKET_NAME'
+            filePath = pathParts.slice(3).join('/');
+        }
 
-        // Get the file's SHA
-        const { data } = await octokit.repos.getContent({
-            owner: process.env.GITHUB_OWNER,
-            repo: process.env.GITHUB_REPO,
-            path: filePath
-        });
-
-        // Delete the file
-        await octokit.repos.deleteFile({
-            owner: process.env.GITHUB_OWNER,
-            repo: process.env.GITHUB_REPO,
-            path: filePath,
-            message: `Delete image ${filePath}`,
-            sha: data.sha,
-            branch: 'main'
-        });
+        // Delete the file from Firebase Storage
+        await bucket.file(filePath).delete();
 
         res.status(200).json({ message: 'Image deleted successfully' });
     } catch (err) {
-        console.error('Error deleting image from GitHub:', err);
+        console.error('Error deleting image from Firebase Storage:', err);
         res.status(500).json({ error: { message: 'Failed to delete image', details: err.message } });
     }
 });
@@ -286,7 +262,9 @@ app.put('/api/diamonds/:id', async (req, res) => {
             SHAPE: updatedDiamond.SHAPE,
             MM: updatedDiamond.MM,
             'PRICE/CT': parseFloat(updatedDiamond['PRICE/CT']).toFixed(2),
-            'MM & SHAPE': `${updatedDiamond.SHAPE}-${updatedDiamond.MM} MM`
+            'MM & SHAPE': `${updatedDiamond.SHAPE}-${updatedDiamond.MM} MM`,
+            NATURAL: parseInt(updatedDiamond.NATURAL) || 0,
+            MOISS: parseInt(updatedDiamond.MOISS) || 350
         };
 
         let batchUpdates = [];
@@ -338,8 +316,23 @@ app.put('/api/diamonds/:id', async (req, res) => {
                         console.log(`Matching diamondItem ${item.id} in metadata ${doc.id}`);
                         const newPricePerCt = parseFloat(diamondData['PRICE/CT']).toFixed(2);
                         const newTotal = (parseFloat(item.totalWeightCt) * parseFloat(newPricePerCt)).toFixed(2);
+                        
+                        // Also update natural and moiss prices if they changed
+                        const newNaturalPriceCt = parseFloat(diamondData.NATURAL) || 0;
+                        const newMoissPriceCt = parseFloat(diamondData.MOISS) || 0;
+                        const newNaturalTotal = (parseFloat(item.totalWeightCt) * newNaturalPriceCt).toFixed(2);
+                        const newMoissTotal = (parseFloat(item.totalWeightCt) * newMoissPriceCt).toFixed(2);
+                        
                         metadataUpdated = true;
-                        return { ...item, pricePerCt: newPricePerCt, total: newTotal };
+                        return { 
+                            ...item, 
+                            pricePerCt: newPricePerCt, 
+                            total: newTotal,
+                            naturalPriceCt: newNaturalPriceCt,
+                            naturalTotal: newNaturalTotal,
+                            moissPriceCt: newMoissPriceCt,
+                            moissTotal: newMoissTotal
+                        };
                     }
                     return item;
                 });
@@ -347,7 +340,17 @@ app.put('/api/diamonds/:id', async (req, res) => {
                 totalDiamondAmount = updatedDiamondItems
                     .reduce((sum, item) => sum + (parseFloat(item.total) || 0), 0)
                     .toFixed(2);
-                console.log(`Calculated totalDiamondAmount for metadata ${doc.id}: ${totalDiamondAmount}`);
+                
+                // Also calculate totalNatAmount and totalMoissAmount from diamond items
+                const totalNatAmount = updatedDiamondItems
+                    .reduce((sum, item) => sum + (parseFloat(item.naturalTotal) || 0), 0)
+                    .toFixed(2);
+                
+                const totalMoissAmount = updatedDiamondItems
+                    .reduce((sum, item) => sum + (parseFloat(item.moissTotal) || 0), 0)
+                    .toFixed(2);
+                
+                console.log(`Calculated totals for metadata ${doc.id}: totalDiamondAmount=${totalDiamondAmount}, totalNatAmount=${totalNatAmount}, totalMoissAmount=${totalMoissAmount}`);
 
                 if (metadataUpdated) {
                     updatedDiamondItems.forEach(item => {
@@ -359,35 +362,74 @@ app.put('/api/diamonds/:id', async (req, res) => {
                     });
 
                     const updatedMetalSummaries = metalSummaries.map(summary => {
-                        const newTotal = (
-                            parseFloat(summary.totalMetal || 0) +
-                            parseFloat(summary.makingCharges || 0) +
-                            parseFloat(totalDiamondAmount)
-                        ).toFixed(2);
-                        console.log(`Preparing metalSummary ${summary.id} in metadata ${doc.id}: totalDiamondAmount=${totalDiamondAmount}, total=${newTotal}`);
-                        return {
-                            ...summary,
-                            totalDiamondAmount: totalDiamondAmount,
-                            total: newTotal,
-                            updatedAt: new Date().toISOString()
+                        // Only update existing fields, don't add new ones
+                        const updatedSummary = {
+                            ...summary
                         };
+                        
+                        // Update existing fields
+                        if ('totalDiamondAmount' in summary) {
+                            updatedSummary.totalDiamondAmount = totalDiamondAmount;
+                        }
+                        if ('naturalTotalAmount' in summary) {
+                            updatedSummary.naturalTotalAmount = totalNatAmount;
+                        }
+                        if ('moissTotalAmount' in summary) {
+                            updatedSummary.moissTotalAmount = totalMoissAmount;
+                        }
+                        
+                        // Always recalculate lgd, natural, moiss if they exist
+                        // Formula: lgd = totalDiamondAmount + metalTotal
+                        //         natural = naturalTotalAmount + metalTotal
+                        //         moiss = moissTotalAmount + metalTotal
+                        // Handle empty strings, null, undefined by treating them as 0
+                        const metalTotalNum = parseFloat(summary.metalTotal ?? summary.totalMetal) || 0;
+                        const diamondAmountNum = parseFloat(totalDiamondAmount) || 0;
+                        const natAmountNum = parseFloat(totalNatAmount) || 0;
+                        const moissAmountNum = parseFloat(totalMoissAmount) || 0;
+                        
+                        console.log(`Calculation: summary.id=${summary.id}, metalTotalNum=${metalTotalNum}, diamondAmountNum=${diamondAmountNum}, lgd=${(metalTotalNum + diamondAmountNum).toFixed(2)}`);
+                        
+                        if ('lgd' in summary) {
+                            updatedSummary.lgd = (metalTotalNum + diamondAmountNum).toFixed(2);
+                        }
+                        if ('natural' in summary) {
+                            updatedSummary.natural = (metalTotalNum + natAmountNum).toFixed(2);
+                        }
+                        if ('moiss' in summary) {
+                            updatedSummary.moiss = (metalTotalNum + moissAmountNum).toFixed(2);
+                        }
+                        
+                        console.log(`Preparing metalSummary ${summary.id} in metadata ${doc.id}: totalDiamondAmount=${totalDiamondAmount}, naturalTotalAmount=${totalNatAmount}, moissTotalAmount=${totalMoissAmount}, lgd=${updatedSummary.lgd || 'N/A'}, natural=${updatedSummary.natural || 'N/A'}, moiss=${updatedSummary.moiss || 'N/A'}`);
+                        
+                        return updatedSummary;
                     });
 
-                    const mainDocUpdates = {
-                        'summary.totalDiamondAmount': totalDiamondAmount,
-                        'summary.metalSummary': updatedMetalSummaries.map(s => {
+                    const mainDocUpdates = {};
+                    if (quotation.summary?.totalDiamondAmount !== undefined) {
+                        mainDocUpdates['summary.totalDiamondAmount'] = totalDiamondAmount;
+                    }
+                    if (quotation.summary?.totalNatAmount !== undefined) {
+                        mainDocUpdates['summary.totalNatAmount'] = totalNatAmount;
+                    }
+                    if (quotation.summary?.totalMoissAmount !== undefined) {
+                        mainDocUpdates['summary.totalMoissAmount'] = totalMoissAmount;
+                    }
+                    if (quotation.summary?.metalSummary !== undefined) {
+                        mainDocUpdates['summary.metalSummary'] = updatedMetalSummaries.map(s => {
                             const { id, ...summaryData } = s;
                             return sanitizeData(summaryData);
-                        })
-                    };
+                        });
+                    }
                     transaction.update(db.collection('metadata').doc(doc.id), mainDocUpdates);
-                    batchUpdates.push(`summary in metadata ${doc.id} (totalDiamondAmount and metalSummary array) updated`);
+                    batchUpdates.push(`summary in metadata ${doc.id} (totalDiamondAmount, totalNatAmount, totalMoissAmount and metalSummary array) updated`);
                     writeCount++;
 
                     updatedMetalSummaries.forEach(summary => {
-                        if (!summary.totalDiamondAmount || !summary.total) {
-                            console.error(`Invalid metalSummary ${summary.id} in metadata ${doc.id}:`, summary);
-                            throw new Error(`Invalid metalSummary ${summary.id} in metadata ${doc.id}`);
+                        // Validate that required fields exist (based on original structure)
+                        if (!summary.totalDiamondAmount) {
+                            console.error(`Invalid metalSummary ${summary.id} in metadata ${doc.id}: missing totalDiamondAmount`, summary);
+                            throw new Error(`Invalid metalSummary ${summary.id} in metadata ${doc.id}: missing totalDiamondAmount`);
                         }
                         const summaryRef = db.collection('metadata').doc(doc.id).collection('metalSummary').doc(summary.id);
                         console.log(`Setting metalSummary ${summary.id} in metadata ${doc.id}:`, summary);
@@ -435,8 +477,23 @@ app.put('/api/diamonds/:id', async (req, res) => {
                     ) {
                         const newPricePerCt = parseFloat(diamondData['PRICE/CT']).toFixed(2);
                         const newTotal = (parseFloat(item.totalWeightCt) * parseFloat(newPricePerCt)).toFixed(2);
+                        
+                        // Also update natural and moiss prices if they changed
+                        const newNaturalPriceCt = parseFloat(diamondData.NATURAL) || 0;
+                        const newMoissPriceCt = parseFloat(diamondData.MOISS) || 0;
+                        const newNaturalTotal = (parseFloat(item.totalWeightCt) * newNaturalPriceCt).toFixed(2);
+                        const newMoissTotal = (parseFloat(item.totalWeightCt) * newMoissPriceCt).toFixed(2);
+                        
                         metadataUpdated = true;
-                        return { ...item, pricePerCt: newPricePerCt, total: newTotal };
+                        return { 
+                            ...item, 
+                            pricePerCt: newPricePerCt, 
+                            total: newTotal,
+                            naturalPriceCt: newNaturalPriceCt,
+                            naturalTotal: newNaturalTotal,
+                            moissPriceCt: newMoissPriceCt,
+                            moissTotal: newMoissTotal
+                        };
                     }
                     return item;
                 });
@@ -445,29 +502,72 @@ app.put('/api/diamonds/:id', async (req, res) => {
                 totalDiamondAmount = updatedDiamondItems
                     .reduce((sum, item) => sum + (parseFloat(item.total) || 0), 0)
                     .toFixed(2);
+                
+                // Also calculate totalNatAmount and totalMoissAmount from diamond items
+                const totalNatAmount = updatedDiamondItems
+                    .reduce((sum, item) => sum + (parseFloat(item.naturalTotal) || 0), 0)
+                    .toFixed(2);
+                
+                const totalMoissAmount = updatedDiamondItems
+                    .reduce((sum, item) => sum + (parseFloat(item.moissTotal) || 0), 0)
+                    .toFixed(2);
 
                 if (metadataUpdated) {
-                    metadata.summary.totalDiamondAmount = totalDiamondAmount;
-                    metadata.summary.metalSummary = metadata.summary.metalSummary.map(summary => {
-                        const newTotal = (
-                            parseFloat(summary.totalMetal || 0) +
-                            parseFloat(summary.makingCharges || 0) +
-                            parseFloat(totalDiamondAmount)
-                        ).toFixed(2);
-                        return {
-                            ...summary,
-                            totalDiamondAmount: totalDiamondAmount,
-                            total: newTotal,
-                            updatedAt: new Date().toISOString()
-                        };
-                    });
+                    if (metadata.summary?.totalDiamondAmount !== undefined) {
+                        metadata.summary.totalDiamondAmount = totalDiamondAmount;
+                    }
+                    if (metadata.summary?.totalNatAmount !== undefined) {
+                        metadata.summary.totalNatAmount = totalNatAmount;
+                    }
+                    if (metadata.summary?.totalMoissAmount !== undefined) {
+                        metadata.summary.totalMoissAmount = totalMoissAmount;
+                    }
+                    if (metadata.summary?.metalSummary) {
+                        metadata.summary.metalSummary = metadata.summary.metalSummary.map(summary => {
+                            const updatedSummary = { ...summary };
+                            
+                            if ('totalDiamondAmount' in summary) {
+                                updatedSummary.totalDiamondAmount = totalDiamondAmount;
+                            }
+                            if ('naturalTotalAmount' in summary) {
+                                updatedSummary.naturalTotalAmount = totalNatAmount;
+                            }
+                            if ('moissTotalAmount' in summary) {
+                                updatedSummary.moissTotalAmount = totalMoissAmount;
+                            }
+                            
+                            // Formula: lgd = totalDiamondAmount + metalTotal
+                            //         natural = naturalTotalAmount + metalTotal
+                            //         moiss = moissTotalAmount + metalTotal
+                            const metalTotalNum = parseFloat(summary.metalTotal ?? summary.totalMetal) || 0;
+                            const diamondAmountNum = parseFloat(totalDiamondAmount) || 0;
+                            const natAmountNum = parseFloat(totalNatAmount) || 0;
+                            const moissAmountNum = parseFloat(totalMoissAmount) || 0;
+                            
+                            if ('lgd' in summary) {
+                                updatedSummary.lgd = (metalTotalNum + diamondAmountNum).toFixed(2);
+                            }
+                            if ('natural' in summary) {
+                                updatedSummary.natural = (metalTotalNum + natAmountNum).toFixed(2);
+                            }
+                            if ('moiss' in summary) {
+                                updatedSummary.moiss = (metalTotalNum + moissAmountNum).toFixed(2);
+                            }
+                            
+                            return updatedSummary;
+                        });
+                    }
 
                     await bucket.file(quotation.storagePath).save(JSON.stringify(metadata), {
                         contentType: 'application/json'
                     });
                     cloudUpdates.push({
                         ref: db.collection('metadata').doc(doc.id),
-                        data: { 'summary.totalDiamondAmount': totalDiamondAmount }
+                        data: { 
+                            'summary.totalDiamondAmount': totalDiamondAmount,
+                            'summary.totalNatAmount': totalNatAmount,
+                            'summary.totalMoissAmount': totalMoissAmount
+                        }
                     });
                 }
             } catch (storageErr) {
@@ -680,30 +780,21 @@ app.delete('/api/metadata/:id', async (req, res) => {
 
         if (quotationData.identification && Array.isArray(quotationData.identification.images)) {
             const deleteImagePromises = quotationData.identification.images.map(async (url) => {
-                if (!url.startsWith(`https://raw.githubusercontent.com/${process.env.GITHUB_OWNER}/${process.env.GITHUB_REPO}/`)) {
-                    console.warn(`Invalid GitHub URL for image: ${url}`);
+                // Accept both old appspot.com format and new storage.googleapis.com format
+                const isOldFormat = url.startsWith('https://firebasestorage.googleapis.com/v0/b/lepdo-793ba.appspot.com/o/');
+                const isNewFormat = url.startsWith('https://storage.googleapis.com/lepdo-793ba.firebasestorage.app/');
+                if (!isOldFormat && !isNewFormat) {
+                    console.warn(`Invalid Firebase Storage URL for image: ${url}`);
                     return;
                 }
 
                 try {
-                    const filePath = url.split(`https://raw.githubusercontent.com/${process.env.GITHUB_OWNER}/${process.env.GITHUB_REPO}/main/`)[1];
+                    const urlObj = new URL(url);
+                    const filePath = decodeURIComponent(urlObj.pathname.split('/o/')[1]);
 
-                    const { data } = await octokit.repos.getContent({
-                        owner: process.env.GITHUB_OWNER,
-                        repo: process.env.GITHUB_REPO,
-                        path: filePath
-                    });
-
-                    await octokit.repos.deleteFile({
-                        owner: process.env.GITHUB_OWNER,
-                        repo: process.env.GITHUB_REPO,
-                        path: filePath,
-                        message: `Delete image ${filePath} associated with quotation ${id}`,
-                        sha: data.sha,
-                        branch: 'main'
-                    });
+                    await bucket.file(filePath).delete();
                 } catch (err) {
-                    console.error(`Error deleting image ${url} from GitHub:`, err);
+                    console.error(`Error deleting image ${url} from Firebase Storage:`, err);
                 }
             });
 
@@ -777,6 +868,8 @@ app.post('/api/save-quotation', async (req, res) => {
                 idSku: newQuotation.summary.idSku,
                 category: newQuotation.summary.category,
                 totalDiamondAmount: newQuotation.summary.totalDiamondAmount,
+                totalNatAmount: newQuotation.summary.totalNatAmount || '0',
+                totalMoissAmount: newQuotation.summary.totalMoissAmount || '0',
                 metalSummary: newQuotation.summary.metalSummary
             }
         });
@@ -822,7 +915,7 @@ app.post('/api/save-quotation', async (req, res) => {
         }
         if (Array.isArray(newQuotation.summary.metalSummary) && newQuotation.summary.metalSummary.length > 0) {
             newQuotation.summary.metalSummary.forEach((item, index) => {
-                if (!item.purity || !item.grams || !item.ratePerGram) return;
+                if (!item.purity || !item.grams) return;
                 const itemRef = docRef.collection('metalSummary').doc(`item_${index}`);
                 batch.set(itemRef, sanitizeData(item));
             });
@@ -847,6 +940,30 @@ app.get('/api/prices', async (req, res) => {
     } catch (err) {
         console.error('Error fetching prices:', err);
         res.status(500).json({ error: { message: 'Error reading prices', details: err.message } });
+    }
+});
+
+// Get making charges
+app.get('/api/making-charges', async (req, res) => {
+    try {
+        const doc = await db.collection('makingCharge').doc('prices').get();
+        if (!doc.exists) {
+            // Return default values if not found
+            return res.json({
+                "9KT": 800,
+                "10KT": 800,
+                "14KT": 800,
+                "18KT": 800,
+                "22KT": 800,
+                "24KT": 800,
+                "Silver": 800,
+                "Platinum": 800
+            });
+        }
+        res.json(doc.data());
+    } catch (err) {
+        console.error('Error fetching making charges:', err);
+        res.status(500).json({ error: { message: 'Error reading making charges', details: err.message } });
     }
 });
 
@@ -892,15 +1009,10 @@ app.post('/api/prices', async (req, res) => {
                         throw new Error(`Price for ${metal.purity} not found in metalPrice`);
                     }
                     const newTotalMetal = (parseFloat(metal.grams) * parseFloat(newRate)).toFixed(2);
-                    const newTotal = (
-                        parseFloat(newTotalMetal) +
-                        parseFloat(metal.makingCharges || 0)
-                    ).toFixed(2);
                     return {
                         ...metal,
                         ratePerGram: parseFloat(newRate).toFixed(2),
-                        totalMetal: newTotalMetal,
-                        total: newTotal
+                        totalMetal: newTotalMetal
                     };
                 });
 
@@ -919,16 +1031,31 @@ app.post('/api/prices', async (req, res) => {
                         throw new Error(`Price for ${summary.purity} not found in metalPrice`);
                     }
                     const newTotalMetal = (parseFloat(summary.grams) * parseFloat(newRate)).toFixed(2);
-                    const newTotal = (
+                    const newMetalTotal = (
                         parseFloat(newTotalMetal) +
-                        parseFloat(summary.makingCharges || 0) +
+                        parseFloat(summary.makingCharges || 0)
+                    ).toFixed(2);
+                    // Recalculate derived fields (lgd, natural, moiss) based on new metalTotal
+                    const newLgd = (
+                        parseFloat(newMetalTotal) +
                         parseFloat(summary.totalDiamondAmount || 0)
+                    ).toFixed(2);
+                    const newNatural = (
+                        parseFloat(newMetalTotal) +
+                        parseFloat(summary.naturalTotalAmount || 0)
+                    ).toFixed(2);
+                    const newMoiss = (
+                        parseFloat(newMetalTotal) +
+                        parseFloat(summary.moissTotalAmount || 0)
                     ).toFixed(2);
                     return {
                         ...summary,
                         ratePerGram: parseFloat(newRate).toFixed(2),
                         totalMetal: newTotalMetal,
-                        total: newTotal,
+                        metalTotal: newMetalTotal,
+                        lgd: newLgd,
+                        natural: newNatural,
+                        moiss: newMoiss,
                         updatedAt: new Date().toISOString()
                     };
                 });
@@ -993,8 +1120,7 @@ app.post('/api/prices', async (req, res) => {
                         if (newRate !== undefined) {
                             csMetadataUpdated = true;
                             const newTotalMetal = (parseFloat(metal.grams) * parseFloat(newRate)).toFixed(2);
-                            const newTotal = (parseFloat(newTotalMetal) + parseFloat(metal.makingCharges || 0)).toFixed(2);
-                            return { ...metal, ratePerGram: parseFloat(newRate).toFixed(2), totalMetal: newTotalMetal, total: newTotal };
+                            return { ...metal, ratePerGram: parseFloat(newRate).toFixed(2), totalMetal: newTotalMetal };
                         }
                         return metal;
                     });
@@ -1006,12 +1132,21 @@ app.post('/api/prices', async (req, res) => {
                         if (newRate !== undefined) {
                             csMetadataUpdated = true;
                             const newTotalMetal = (parseFloat(summary.grams) * parseFloat(newRate)).toFixed(2);
-                            const newTotal = (
-                                parseFloat(newTotalMetal) +
-                                parseFloat(summary.makingCharges || 0) +
-                                parseFloat(summary.totalDiamondAmount || 0)
-                            ).toFixed(2);
-                            return { ...summary, ratePerGram: parseFloat(newRate).toFixed(2), totalMetal: newTotalMetal, total: newTotal, updatedAt: new Date().toISOString() };
+                            const newMetalTotal = (parseFloat(newTotalMetal) + parseFloat(summary.makingCharges || 0)).toFixed(2);
+                            // Recalculate derived fields (lgd, natural, moiss) based on new metalTotal
+                            const newLgd = (parseFloat(newMetalTotal) + parseFloat(summary.totalDiamondAmount || 0)).toFixed(2);
+                            const newNatural = (parseFloat(newMetalTotal) + parseFloat(summary.naturalTotalAmount || 0)).toFixed(2);
+                            const newMoiss = (parseFloat(newMetalTotal) + parseFloat(summary.moissTotalAmount || 0)).toFixed(2);
+                            return { 
+                                ...summary, 
+                                ratePerGram: parseFloat(newRate).toFixed(2), 
+                                totalMetal: newTotalMetal,
+                                metalTotal: newMetalTotal,
+                                lgd: newLgd,
+                                natural: newNatural,
+                                moiss: newMoiss,
+                                updatedAt: new Date().toISOString() 
+                            };
                         }
                         return summary;
                     });
@@ -1033,6 +1168,254 @@ app.post('/api/prices', async (req, res) => {
     } catch (err) {
         console.error('Error updating prices and metadata:', err);
         res.status(500).json({ error: { message: 'Error updating prices and metadata', details: err.message } });
+    }
+});
+
+// Update making charges
+app.post('/api/making-charges', async (req, res) => {
+    try {
+        const newMakingCharges = req.body;
+
+        if (!newMakingCharges || typeof newMakingCharges !== 'object') {
+            return res.status(400).json({
+                error: { message: 'Invalid input: newMakingCharges must be an object' }
+            });
+        }
+
+        await db.collection('makingCharge').doc('prices').set(sanitizeData(newMakingCharges));
+
+        // Update all quotations with new making charges
+        await db.runTransaction(async (transaction) => {
+            const metadataSnapshot = await transaction.get(db.collection('metadata'));
+            const firestoreMetadataDocs = metadataSnapshot.docs.filter(doc => !doc.data().storedInCloudStorage);
+
+            const updatesToWrite = [];
+
+            for (const doc of firestoreMetadataDocs) {
+                const quotation = doc.data();
+                console.log(`Processing Firestore metadata ${doc.id} for making charges update`);
+
+                const metalItemsSnapshot = await transaction.get(db.collection('metadata').doc(doc.id).collection('metalItems'));
+                const metalSummarySnapshot = await transaction.get(db.collection('metadata').doc(doc.id).collection('metalSummary'));
+
+                const metalItems = metalItemsSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                
+                const usesAffectedMetal = metalItems.some(metal => newMakingCharges.hasOwnProperty(metal.purity)) ||
+                                         (quotation.summary && quotation.summary.metalSummary && quotation.summary.metalSummary.some(summary => newMakingCharges.hasOwnProperty(summary.purity)));
+
+                if (!usesAffectedMetal) {
+                    console.log(`Skipping metadata ${doc.id}, no relevant metal purities found for update.`);
+                    continue;
+                }
+
+                const updatedMetalItems = metalItems.map(metal => {
+                    const newMakingCharge = newMakingCharges[metal.purity];
+                    if (newMakingCharge === undefined) {
+                        console.error(`Making charge for purity ${metal.purity} not found in newMakingCharges for metalItem ${metal.id} in ${doc.id}. Available making charges:`, newMakingCharges);
+                        throw new Error(`Making charge for ${metal.purity} not found in makingCharge`);
+                    }
+                    const newMetalTotal = (
+                        parseFloat(metal.totalMetal || 0) +
+                        parseFloat(newMakingCharge)
+                    ).toFixed(2);
+                    return {
+                        ...metal,
+                        makingCharges: parseFloat(newMakingCharge).toFixed(2),
+                        metalTotal: newMetalTotal
+                    };
+                });
+
+                updatedMetalItems.forEach(metal => {
+                    updatesToWrite.push({
+                        ref: db.collection('metadata').doc(doc.id).collection('metalItems').doc(metal.id),
+                        data: sanitizeData(metal)
+                    });
+                });
+
+                const metalSummaries = metalSummarySnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                const updatedMetalSummaries = metalSummaries.map(summary => {
+                    const newMakingCharge = newMakingCharges[summary.purity];
+                    if (newMakingCharge === undefined) {
+                        console.error(`Making charge for purity ${summary.purity} not found in newMakingCharges for metalSummary ${summary.id} in ${doc.id}. Available making charges:`, newMakingCharges);
+                        throw new Error(`Making charge for ${summary.purity} not found in makingCharge`);
+                    }
+                    const newMetalTotal = (
+                        parseFloat(summary.totalMetal || 0) +
+                        parseFloat(newMakingCharge)
+                    ).toFixed(2);
+                    // Recalculate derived fields (lgd, natural, moiss) based on new metalTotal
+                    const newLgd = (
+                        parseFloat(newMetalTotal) +
+                        parseFloat(summary.totalDiamondAmount || 0)
+                    ).toFixed(2);
+                    const newNatural = (
+                        parseFloat(newMetalTotal) +
+                        parseFloat(summary.naturalTotalAmount || 0)
+                    ).toFixed(2);
+                    const newMoiss = (
+                        parseFloat(newMetalTotal) +
+                        parseFloat(summary.moissTotalAmount || 0)
+                    ).toFixed(2);
+                    return {
+                        ...summary,
+                        makingCharges: parseFloat(newMakingCharge).toFixed(2),
+                        metalTotal: newMetalTotal,
+                        lgd: newLgd,
+                        natural: newNatural,
+                        moiss: newMoiss,
+                        updatedAt: new Date().toISOString()
+                    };
+                });
+
+                updatedMetalSummaries.forEach(summary => {
+                    updatesToWrite.push({
+                        ref: db.collection('metadata').doc(doc.id).collection('metalSummary').doc(summary.id),
+                        data: sanitizeData(summary)
+                    });
+                });
+
+                const mainDocData = { ...quotation };
+                if (mainDocData.summary && Array.isArray(mainDocData.summary.metalSummary)) {
+                    mainDocData.summary.metalSummary = updatedMetalSummaries.map(s => {
+                        const { id, ...summaryData } = s;
+                        return sanitizeData(summaryData);
+                    });
+                }
+
+                updatesToWrite.push({
+                    ref: db.collection('metadata').doc(doc.id),
+                    data: sanitizeData(mainDocData)
+                });
+            }
+
+            updatesToWrite.forEach(update => {
+                console.log(`Writing to ${update.ref.path}:`, update.data);
+                transaction.set(update.ref, update.data);
+            });
+        });
+
+        // Update Cloud Storage quotations
+        const cloudMetadataSnapshot = await db.collection('metadata')
+            .where('storedInCloudStorage', '==', true)
+            .get();
+
+        for (const doc of cloudMetadataSnapshot.docs) {
+            const quotationData = doc.data();
+            if (!quotationData.storagePath) {
+                console.warn(`No storagePath for cloud metadata ${doc.id}, skipping making charges update`);
+                continue;
+            }
+
+            try {
+                console.log(`Processing Cloud Storage metadata ${doc.id} for making charges update`);
+                const file = bucket.file(quotationData.storagePath);
+                const [contents] = await file.download();
+                let metadata = JSON.parse(contents.toString());
+
+                let csMetadataUpdated = false;
+
+                const csUsesAffectedMetal = (metadata.metalItems && metadata.metalItems.some(metal => newMakingCharges.hasOwnProperty(metal.purity))) ||
+                                           (metadata.summary && metadata.summary.metalSummary && metadata.summary.metalSummary.some(summary => newMakingCharges.hasOwnProperty(summary.purity)));
+
+                if (!csUsesAffectedMetal) {
+                    console.log(`Skipping cloud metadata ${doc.id}, no relevant metal purities found for update.`);
+                    continue;
+                }
+
+                if (metadata.metalItems && Array.isArray(metadata.metalItems)) {
+                    metadata.metalItems = metadata.metalItems.map(metal => {
+                        const newMakingCharge = newMakingCharges[metal.purity];
+                        if (newMakingCharge !== undefined) {
+                            csMetadataUpdated = true;
+                            const newMetalTotal = (parseFloat(metal.totalMetal || 0) + parseFloat(newMakingCharge)).toFixed(2);
+                            return { ...metal, makingCharges: parseFloat(newMakingCharge).toFixed(2), metalTotal: newMetalTotal };
+                        }
+                        return metal;
+                    });
+                }
+
+                if (metadata.summary && metadata.summary.metalSummary && Array.isArray(metadata.summary.metalSummary)) {
+                    metadata.summary.metalSummary = metadata.summary.metalSummary.map(summary => {
+                        const newMakingCharge = newMakingCharges[summary.purity];
+                        if (newMakingCharge !== undefined) {
+                            csMetadataUpdated = true;
+                            const newMetalTotal = (parseFloat(summary.totalMetal || 0) + parseFloat(newMakingCharge)).toFixed(2);
+                            // Recalculate derived fields (lgd, natural, moiss) based on new metalTotal
+                            const newLgd = (parseFloat(newMetalTotal) + parseFloat(summary.totalDiamondAmount || 0)).toFixed(2);
+                            const newNatural = (parseFloat(newMetalTotal) + parseFloat(summary.naturalTotalAmount || 0)).toFixed(2);
+                            const newMoiss = (parseFloat(newMetalTotal) + parseFloat(summary.moissTotalAmount || 0)).toFixed(2);
+                            return { 
+                                ...summary, 
+                                makingCharges: parseFloat(newMakingCharge).toFixed(2), 
+                                metalTotal: newMetalTotal,
+                                lgd: newLgd,
+                                natural: newNatural,
+                                moiss: newMoiss,
+                                updatedAt: new Date().toISOString() 
+                            };
+                        }
+                        return summary;
+                    });
+                }
+
+                if (csMetadataUpdated) {
+                    await bucket.file(quotationData.storagePath).save(JSON.stringify(metadata), {
+                        contentType: 'application/json'
+                    });
+                    console.log(`Cloud metadata ${doc.id} updated with new making charges.`);
+                }
+
+            } catch (storageErr) {
+                console.error(`Error processing Cloud Storage metadata ${doc.id} for making charges update:`, storageErr);
+            }
+        }
+
+        res.json({ message: 'Making charges and all quotations updated successfully' });
+    } catch (err) {
+        console.error('Error updating making charges and quotations:', err);
+        res.status(500).json({ error: { message: 'Error updating making charges and quotations', details: err.message } });
+    }
+});
+
+// Get password from database
+app.get('/api/config/password', async (req, res) => {
+    try {
+        const configDoc = await db.collection('config').doc('strongPassword').get();
+        if (configDoc.exists && configDoc.data().password) {
+            // Return the plain password (not Base64 encoded)
+            res.json({ password: configDoc.data().password });
+        } else {
+            // No password found in database - return null
+            res.json({ password: null });
+        }
+    } catch (err) {
+        console.error('Error fetching password from database:', err);
+        // Return null on error
+        res.json({ password: null });
+    }
+});
+
+// Update password in database
+app.put('/api/config/password', async (req, res) => {
+    try {
+        const { password } = req.body;
+        
+        if (!password || password.length < 4) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'Password must be at least 4 characters.' 
+            });
+        }
+
+        await db.collection('config').doc('strongPassword').set({ password: password });
+        
+        res.json({ success: true, message: 'Password updated successfully.' });
+    } catch (err) {
+        console.error('Error updating password in database:', err);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to update password.' 
+        });
     }
 });
 

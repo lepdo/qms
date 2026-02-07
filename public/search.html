@@ -8,20 +8,16 @@
         <link rel="icon" type="image/jpeg" href="/assest/logo.jpg">
         <link rel="stylesheet" href="css/searchstyle.css">
         <link rel="stylesheet" href="css/navbar.css">
+        <link rel="stylesheet" href="css/dark-mode.css">
         <!-- Font Awesome CDN for scroll button icons -->
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
         <!-- XLSX library for Excel export -->
         <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     </head>
     <body>
+        <script src="/js/dark-mode.js"></script>
         <script src="/js/auth-check.js"></script>
-        <div id="navbar">
-            <!-- Fallback content if navbar fails to load -->
-            <nav style="padding: 1rem; background: var(--surface-color); text-align: center;">
-                <h1>Quotation Management System</h1>
-                <button id="theme-toggle" class="theme-toggle">🌙</button>
-            </nav>
-        </div>
+        <div id="navbar"></div>
         <!-- Loading Spinner -->
         <div class="loading-spinner" id="loadingSpinner" style="display: none;">
             <div class="spinner"></div>
@@ -88,6 +84,7 @@
                                     <th>Rate/Gram</th>
                                     <th>Total Metal</th>
                                     <th>Making Charges</th>
+                                    <th>Total</th>
                                 </tr>
                             </thead>
                             <tbody></tbody>
@@ -107,6 +104,10 @@
                                     <th>Total Weight</th>
                                     <th>Price/Ct</th>
                                     <th>Total</th>
+                                    <th>Nat. Piece/CT</th>
+                                    <th>Nat. Total Amo.</th>
+                                    <th>Moiss. Price/CT</th>
+                                    <th>Moiss. Total Amo.</th>
                                 </tr>
                             </thead>
                             <tbody></tbody>
@@ -119,7 +120,8 @@
                         <p class="modal-text"><strong>Total Metal Making Charges:</strong> <span id="modal-making-charges"></span></p>
                         <p class="modal-text"><strong>Metal Purities:</strong> <span id="modal-purities"></span></p>
                         <p class="modal-text"><strong>Total Diamond Amount:</strong> <span id="modal-diamond-amount"></span></p>
-                        <!-- <p class="modal-text"><strong>Final Quotation:</strong> <span id="modal-final-quotation"></span></p> -->
+                        <p class="modal-text"><strong>Natural Total Amount:</strong> <span id="modal-natural-amount"></span></p>
+                        <p class="modal-text"><strong>Moissanite Total Amount:</strong> <span id="modal-moiss-amount"></span></p>
                     </div>
     
                     <div class="modal-section">
@@ -127,11 +129,15 @@
                         <table id="summary-table">
                             <thead>
                                 <tr>
-                                    <th>Description</th>
-                                    <th>Metal Amount</th>
-                                    <th>Making Charges</th>
-                                    <th>Diamond Amount</th>
-                                    <th>Total</th>
+                                    <th>Metal & Purity</th>
+                                    <th>Grams</th>
+                                    <th>Metal Total (₹)</th>
+                                    <th>totalDiamondAmount (₹)</th>
+                                    <th>naturalTotalAmount (₹)</th>
+                                    <th>moissTotalAmount (₹)</th>
+                                    <th>LGD (₹)</th>
+                                    <th>Natural (₹)</th>
+                                    <th>MOISS (₹)</th>
                                 </tr>
                             </thead>
                             <tbody></tbody>
@@ -172,6 +178,8 @@
             })
             .then(data => {
                 document.getElementById('navbar').innerHTML = data;
+                // Dispatch event to signal navbar is loaded
+                document.dispatchEvent(new CustomEvent('navbarLoaded'));
                 // Run active link logic after navbar is loaded
                 const navLinks = document.querySelectorAll('.nav-links');
                 const currentPath = window.location.pathname;

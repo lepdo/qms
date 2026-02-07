@@ -1,6 +1,13 @@
 
 const SESSION_TIMEOUT = 2 * 60 * 60 * 1000; // 2 hours in milliseconds
 
+// Logout function to clear session and redirect to password page
+function logout() {
+    sessionStorage.removeItem('authenticated');
+    sessionStorage.removeItem('authTime');
+    window.location.href = '/password.html';
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     // Skip check if on password page
     if (window.location.pathname.endsWith('password.html')) return;

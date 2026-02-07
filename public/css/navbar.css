@@ -67,6 +67,21 @@
     width: 100%;
     padding: 0 50px;
     margin: 0 auto;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.navbar-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.navbar-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
 }
 
 .navbar-logo img {
@@ -88,6 +103,7 @@
 
 .nav-item {
     height: 80px;
+    flex-shrink: 0;
 }
 
 .nav-links {
@@ -130,6 +146,45 @@
     font-weight: bold;
 }
 
+.logout-btn {
+    background: #c0392b !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: var(--border-radius-md) !important;
+    padding: 0.3rem 1rem !important;
+    margin-left: 1rem;
+    cursor: pointer;
+    font-family: var(--font-primary) !important;
+    font-weight: 600 !important;
+    font-size: 0.9rem !important;
+    transition: all 0.3s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    min-height: 40px !important;
+    line-height: normal !important;
+    flex-shrink: 0;
+}
+
+.logout-btn svg {
+    flex-shrink: 0;
+}
+
+.logout-btn:hover {
+    background: #e74c3c !important;
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-medium) !important;
+}
+
+.logout-btn::after {
+    display: none;
+}
+
 @media screen and (max-width: 960px) {
     .navbar {
         height: auto;
@@ -149,6 +204,7 @@
         justify-content: center;
         width: 100%;
         margin-bottom: 15px;
+        gap: 10px;
     }
 
     .navbar-logo img {
@@ -186,4 +242,198 @@
         transform: none;
         color: var(--primary-color);
     }
+
+    .logout-btn {
+        margin-left: 0;
+        margin-top: 10px;
+        padding: 12px 20px;
+    }
+}
+
+/* Media query for 13-inch MacBook (1280px) and similar devices */
+@media screen and (max-width: 1366px) and (min-width: 961px) {
+    .navbar-container {
+        padding: 0 30px;
+    }
+
+    .nav-links {
+        padding: 0 1rem !important;
+        font-size: 0.95rem;
+    }
+
+    .logout-btn {
+        padding: 0.25rem 0.75rem !important;
+        font-size: 0.85rem !important;
+        min-height: 35px !important;
+    }
+
+    .theme-toggle {
+        height: 36px;
+        width: 36px;
+        padding: 6px 8px;
+        font-size: 16px;
+    }
+
+    .navbar-logo .theme-toggle {
+        height: 36px;
+        width: 36px;
+        padding: 6px 8px;
+    }
+
+    .navbar-header {
+        gap: 8px;
+    }
+}
+
+/* Dark mode support for navbar.css */
+html.dark-mode .navbar {
+    background: #2D3748;
+    background-image: linear-gradient(rgba(45, 55, 72, 0.95), rgba(45, 55, 72, 0.95));
+    border-bottom-color: #4A5568;
+}
+
+html.dark-mode .nav-links {
+    color: #e2e8f0;
+    background-color: transparent;
+}
+
+html.dark-mode .nav-links:hover {
+    color: #FFD700;
+}
+
+html.dark-mode .nav-links.active {
+    color: #FFD700;
+}
+
+html.dark-mode .logout-btn {
+    color: #e2e8f0;
+    background-color: transparent;
+    border: 1px solid #4A5568;
+}
+
+html.dark-mode .logout-btn:hover {
+    color: #F56565;
+    border-color: #F56565;
+    background-color: rgba(245, 101, 101, 0.1);
+}
+
+html.dark-mode .navbar-logo img {
+    filter: drop-shadow(0 2px 4px rgba(255, 215, 0, 0.3));
+}
+
+html.dark-mode .nav-item:hover .nav-links {
+    color: #FFD700;
+}
+
+/* Theme Toggle Button Styling */
+.theme-toggle {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-color);
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 18px;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    width: 40px;
+    line-height: 1;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.theme-toggle:hover {
+    background-color: rgba(232, 185, 35, 0.1);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+/* Theme toggle inside navbar-logo (next to logo) */
+.navbar-logo .theme-toggle {
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-color);
+    padding: 6px 10px;
+    font-size: 18px;
+    height: 38px;
+    width: 38px;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.navbar-logo .theme-toggle:hover {
+    background-color: rgba(232, 185, 35, 0.1);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+html.dark-mode .navbar-logo .theme-toggle {
+    border-color: #4A5568;
+    color: #e2e8f0;
+}
+
+html.dark-mode .navbar-logo .theme-toggle:hover {
+    background-color: rgba(255, 215, 0, 0.1);
+    border-color: #FFD700;
+    color: #FFD700;
+}
+
+.navbar-header .theme-toggle:hover {
+    background-color: rgba(232, 185, 35, 0.1);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+/* When in navbar as nav-item */
+.nav-item .theme-toggle {
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-color);
+    padding: 6px 10px;
+    font-size: 18px;
+    height: auto;
+    width: auto;
+    margin: 0 10px;
+}
+
+.nav-item .theme-toggle:hover {
+    background-color: rgba(232, 185, 35, 0.1);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+html.dark-mode .theme-toggle {
+    border-color: #4A5568;
+    color: #e2e8f0;
+}
+
+html.dark-mode .theme-toggle:hover {
+    background-color: rgba(255, 215, 0, 0.1);
+    border-color: #FFD700;
+    color: #FFD700;
+}
+
+html.dark-mode .navbar-header .theme-toggle {
+    border-color: #4A5568;
+    color: #e2e8f0;
+}
+
+html.dark-mode .navbar-header .theme-toggle:hover {
+    background-color: rgba(255, 215, 0, 0.1);
+    border-color: #FFD700;
+    color: #FFD700;
+}
+
+html.dark-mode .nav-item .theme-toggle {
+    border-color: #4A5568;
+    color: #e2e8f0;
+}
+
+html.dark-mode .nav-item .theme-toggle:hover {
+    background-color: rgba(255, 215, 0, 0.1);
+    border-color: #FFD700;
+    color: #FFD700;
 }

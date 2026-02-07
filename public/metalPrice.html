@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rate Manager</title>
     <link rel="stylesheet" href="/css/metalPrice.css">
+    <link rel="stylesheet" href="/css/dark-mode.css">
     <link rel="icon" type="image/jpeg" href="/assest/logo.jpg">
     <style>
         /* Notification styles */
@@ -100,15 +101,24 @@
     </style>
 </head>
 <body>
+    <script src="/js/dark-mode.js"></script>
     <script src="/js/auth-check.js"></script>
     <div id="navbar"></div>
     <div class="container">
-        <video class="header-video" autoplay loop muted playsinline>
-            <source src="/assest/showDiamond.mp4" type="video/mp4">
-            Your browser does not support the video tag.
-        </video>
-        
+        <!-- Vertical Text Scroller -->
+        <div class="vertical-scroller-container">
+            <div class="vertical-scroller">
+                <div class="scroller-item">Metal Prices (Per Gram)</div>
+                <div class="scroller-item">Making Charges</div>
+            </div>
+        </div>
+
+        <h2 class="section-title">Metal Prices (Per Gram)</h2>
         <div class="price-container">
+            <div class="price-card">
+                <label>9KT</label>
+                <input type="number" id="9KT" required>
+            </div>
             <div class="price-card">
                 <label>10KT</label>
                 <input type="number" id="10KT" required>
@@ -139,7 +149,43 @@
             </div>
         </div>
 
-        <button onclick="updatePrices()">Update Price</button>
+        <h2 class="section-title">Making Charges</h2>
+        <div class="price-container making-charges-container">
+            <div class="price-card">
+                <label>9KT</label>
+                <input type="number" id="making-9KT" required>
+            </div>
+            <div class="price-card">
+                <label>10KT</label>
+                <input type="number" id="making-10KT" required>
+            </div>
+            <div class="price-card">
+                <label>14KT</label>
+                <input type="number" id="making-14KT" required>
+            </div>
+            <div class="price-card">
+                <label>18KT</label>
+                <input type="number" id="making-18KT" required>
+            </div>
+            <div class="price-card">
+                <label>22KT</label>
+                <input type="number" id="making-22KT" required>
+            </div>
+            <div class="price-card">
+                <label>24KT</label>
+                <input type="number" id="making-24KT" required>
+            </div>
+            <div class="price-card">
+                <label>Silver</label>
+                <input type="number" id="making-Silver" required>
+            </div>
+            <div class="price-card">
+                <label>Platinum</label>
+                <input type="number" id="making-Platinum" required>
+            </div>
+        </div>
+
+        <button onclick="updateAll()">Update All</button>
         <p id="message"></p>
 
         <!-- Loading Spinner -->
@@ -156,6 +202,8 @@
             })
             .then(data => {
                 document.getElementById('navbar').innerHTML = data;
+                // Dispatch event to signal navbar is loaded
+                document.dispatchEvent(new CustomEvent('navbarLoaded'));
                 // Run active link logic after navbar is loaded
                 const navLinks = document.querySelectorAll('.nav-links');
                 const currentPath = window.location.pathname;

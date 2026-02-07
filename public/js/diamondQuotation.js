@@ -12,6 +12,8 @@ document.addEventListener('DOMContentLoaded', () => {
         mmNumberInput: document.getElementById('mmNumber'),
         mmTextInput: document.getElementById('mmText'),
         priceInput: document.getElementById('price'),
+        naturalInput: document.getElementById('natural'),
+        moissInput: document.getElementById('moiss'),
         toast: document.getElementById('toast'),
         loadingSpinner: document.getElementById('loadingSpinner'),
         shapeFilter: document.getElementById('shapeFilter'),
@@ -93,19 +95,20 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const fetchDiamonds = async () => {
-        elements.loadingSpinner.classList.add('active');
+        renderSkeletonRows(5); // Show skeleton rows while fetching
         try {
             const response = await fetch('/api/diamonds');
             if (!response.ok) throw new Error('Failed to fetch diamonds');
             diamondsData = await response.json();
+            // Sort diamonds by ID in ascending order
+            diamondsData.sort((a, b) => a.id - b.id);
             renderDiamonds(diamondsData);
             updateFilters(diamondsData);
             updateShapeDropdown(diamondsData);
         } catch (error) {
             showToast('Error loading diamonds', 'error');
             console.error('Error:', error);
-        } finally {
-            elements.loadingSpinner.classList.remove('active');
+            renderDiamonds([]); // Show no data on error
         }
     };
 
@@ -115,28 +118,46 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const renderDiamonds = diamonds => {
-        elements.diamondsTableBody.innerHTML = diamonds.length ? 
+        elements.diamondsTableBody.innerHTML = diamonds.length ?
             diamonds.map(diamond => `
                 <tr>
                     <td>${diamond.id}</td>
                     <td>${diamond.SHAPE}</td>
                     <td>${diamond.MM}</td>
                     <td>${diamond['MM & SHAPE']}</td>
-                    <td>Rs.${diamond['PRICE/CT'].toLocaleString()}</td>
+                    <td>Rs. ${(diamond.NATURAL || 0).toLocaleString()}</td>
+                    <td>Rs. ${(diamond.MOISS || 0).toLocaleString()}</td>
+                    <td>Rs. ${diamond['PRICE/CT'].toLocaleString()}</td>
                     <td class="action-buttons">
                         <button class="btn warning edit-btn" data-id="${diamond.id}"><i class="fas fa-edit"></i> Edit</button>
                         <button class="btn danger delete-btn" data-id="${diamond.id}"><i class="fas fa-trash"></i> Delete</button>
                     </td>
                 </tr>
-            `).join('') : 
-            '<tr><td colspan="6" class="no-data">No diamonds found</td></tr>';
+            `).join('') :
+            '<tr><td colspan="8" class="no-data">No diamonds found</td></tr>';
 
-        elements.diamondsTableBody.querySelectorAll('.edit-btn').forEach(btn => 
+        elements.diamondsTableBody.querySelectorAll('.edit-btn').forEach(btn =>
             btn.addEventListener('click', () => openEditModal(parseInt(btn.dataset.id)))
         );
-        elements.diamondsTableBody.querySelectorAll('.delete-btn').forEach(btn => 
+        elements.diamondsTableBody.querySelectorAll('.delete-btn').forEach(btn =>
             btn.addEventListener('click', () => openDeleteModal(parseInt(btn.dataset.id)))
         );
+    };
+
+    const renderSkeletonRows = count => {
+        const skeletonRows = Array.from({ length: count }, () => `
+            <tr class="skeleton-row">
+                <td><div class="skeleton-cell narrow"></div></td>
+                <td><div class="skeleton-cell medium"></div></td>
+                <td><div class="skeleton-cell narrow"></div></td>
+                <td><div class="skeleton-cell wide"></div></td>
+                <td><div class="skeleton-cell medium"></div></td>
+                <td><div class="skeleton-cell wide"></div></td>
+                <td><div class="skeleton-cell wide"></div></td>
+                <td><div class="skeleton-cell action"></div></td>
+            </tr>
+        `).join('');
+        elements.diamondsTableBody.innerHTML = skeletonRows;
     };
 
     const updateFilters = diamonds => {
@@ -151,10 +172,11 @@ document.addEventListener('DOMContentLoaded', () => {
         elements.mmFilter.innerHTML = `<option value="">All Sizes</option>${mms.map(mm => `<option value="${mm}">${mm}</option>`).join('')}`;
     };
 
+
     const filterDiamonds = () => {
         const shape = elements.shapeFilter.value;
         const mm = elements.mmFilter.value;
-        const filtered = diamondsData.filter(d => 
+        const filtered = diamondsData.filter(d =>
             (!shape || d.SHAPE === shape) && (!mm || d.MM == mm)
         );
         renderDiamonds(filtered);
@@ -190,6 +212,8 @@ document.addEventListener('DOMContentLoaded', () => {
             elements.mmNumberInput.value = '';
         }
         elements.priceInput.value = parseFloat(diamond['PRICE/CT']);
+        elements.naturalInput.value = diamond.NATURAL || 0;
+        elements.moissInput.value = diamond.MOISS || 350;
         elements.diamondModal.style.display = 'block';
     };
 
@@ -212,7 +236,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const shape = elements.shapeInput.value;
         const mm = shape === 'ROUND' ? parseFloat(elements.mmNumberInput.value) : elements.mmTextInput.value;
         const price = parseFloat(elements.priceInput.value);
-        const diamondData = { SHAPE: shape, MM: mm, 'PRICE/CT': price };
+        const natural = parseInt(elements.naturalInput.value) || 0;
+        const moiss = parseInt(elements.moissInput.value) || 350;
+        const diamondData = { SHAPE: shape, MM: mm, 'PRICE/CT': price, NATURAL: natural, MOISS: moiss };
 
         if (!shape || !mm || isNaN(price)) {
             showToast('Please fill all fields with valid values', 'error');
@@ -252,6 +278,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 updatedDiamond = await response.json();
                 diamondsData.push(updatedDiamond);
+                // Sort diamonds by ID in ascending order after adding
+                diamondsData.sort((a, b) => a.id - b.id);
                 successMessage = 'Diamond added successfully';
             }
             renderDiamonds(diamondsData);
